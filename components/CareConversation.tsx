@@ -1,4 +1,5 @@
 "use client";
+import {PatientMovementFeedback} from "./PatientMovementFeedback";
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import {loadCurrentPatientAppWorkspace,loadPatientWorkspace} from "@/lib/data";
@@ -37,7 +38,7 @@ export function CareConversation({patientId}: {patientId?: string}) {
   }
   if(!workspace)return <p className="empty">{error||"Loading your conversation…"}</p>;
   if(!workspace.patient)return <p className="empty">No authorized care relationship is available for this account.</p>;
-  const history=[...messages.map(m=>({id:m.id,text:m.body,time:m.created_at,label:m.kind==='patient_message'?'Patient message':m.kind==='approved_guidance'?'Therapist-approved guidance':'Therapist message'})),...workspace.checkins.filter(c=>c.patient_comment).map(c=>({id:c.id,text:c.patient_comment!,time:c.created_at??c.checkin_date??'',label:'Patient check-in'}))].sort((a,b)=>b.time.localeCompare(a.time));
+  const history=[...messages.map(m=>({submission:m.movement_submission_id,id:m.id,text:m.body,time:m.created_at,label:m.kind==='patient_message'?'Patient message':m.kind==='approved_guidance'?'Therapist-approved guidance':'Therapist message'})),...workspace.checkins.filter(c=>c.patient_comment).map(c=>({submission:null,id:c.id,text:c.patient_comment!,time:c.created_at??c.checkin_date??'',label:'Patient check-in'}))].sort((a,b)=>b.time.localeCompare(a.time));
   return <div className="form">
     <header className="patient-page-heading"><p className="eyebrow">Messages</p><h1>{patientId?workspace.patient.display_name:"Your conversation with your therapist"}</h1><p>Updates about your program and how you’re doing. Your therapist reviews messages during their usual working hours; this is not monitored continuously.</p></header>
     {workspace.program?<section className="panel"><p className="eyebrow">Current program · {workspace.program.title??workspace.program.name}</p>{workspace.program.patient_explanation?<p>{workspace.program.patient_explanation}</p>:<p>No current therapist guidance has been shared.</p>}<Link href={patientId?`/patients/${patientId}`:"/patient/program"}>{patientId?"Open clinical workspace":"See your program"}</Link></section>:null}
@@ -47,7 +48,8 @@ export function CareConversation({patientId}: {patientId?: string}) {
       <button className="button" disabled={busy||!body.trim()}>{busy?"Sending…":"Send message"}</button>
     </form>}
     {notice?<p role="status">{notice}</p>:null}{error?<p role="alert" className="form-error">{error}</p>:null}
-    <section className="panel"><h2>Conversation history</h2>{history.length?history.map(item=><article key={item.id} style={{padding:"16px 0",borderBottom:"1px solid var(--line)"}}><strong>{item.label}</strong><p style={{whiteSpace:"pre-wrap"}}>{item.text}</p><small>{new Date(item.time).toLocaleString()}</small></article>):<p>No messages yet.</p>}<p className="muted">Showing up to 100 messages and the latest 30 check-ins. Earlier program guidance shared before message history was enabled is not available here.</p></section>
+    {!patientId?<PatientMovementFeedback patientId={workspace.patient.id}/>:null}
+    <section className="panel"><h2>Conversation history</h2>{history.length?history.map(item=><article key={item.id} style={{padding:"16px 0",borderBottom:"1px solid var(--line)"}}><strong>{item.label}</strong><p style={{whiteSpace:"pre-wrap"}}>{item.text}</p>{item.submission?<p><Link href={patientId?`/patients/${patientId}/logs#movement-${item.submission}`:`#movement-${item.submission}`}>Related exercise movement video</Link></p>:null}<small>{new Date(item.time).toLocaleString()}</small></article>):<p>No messages yet.</p>}<p className="muted">Showing up to 100 messages and the latest 30 check-ins. Earlier program guidance shared before message history was enabled is not available here.</p></section>
     <p className="muted">For time-sensitive concerns, contact your clinic directly. For an emergency, contact local emergency services.</p>
   </div>;
 }

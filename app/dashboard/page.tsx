@@ -1,5 +1,6 @@
 "use client";
 
+import {MovementReviewQueue} from "@/components/MovementReview";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ChevronRight, RefreshCw } from "lucide-react";
@@ -62,6 +63,7 @@ export default function DashboardPage() {
           </Link>
         </header>
 
+        <MovementReviewQueue/>
         {loading ? <DashboardLoading /> : null}
         {!loading && error ? <DashboardError message={error} /> : null}
 
