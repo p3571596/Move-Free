@@ -4,6 +4,21 @@ Status: draft for practice approval; real-patient uploads remain disabled. Decem
 
 Practice: PYH labs. Jurisdiction: Massachusetts, USA. Population: adults and minors, subject to verified consent authority. Privacy / deletion contact: 707-317-0231.
 
+## Mandatory production privacy and HIPAA acceptance criteria
+
+User requirement: production must use a high-assurance privacy and HIPAA standard. These are release requirements, not claims that the current deployment meets them. Keep real-patient movement uploads disabled until a named reviewer records evidence for every applicable requirement. A successful build or vendor BAA alone is insufficient.
+
+- Document a practice-specific security risk assessment, data-flow inventory, minimum-necessary collection, vendor/subprocessor coverage and remediation of material findings. Obtain an independent security review before enabling real-patient movement uploads.
+- Verify signed BAAs and eligible product coverage for every PHI processor, including Functions, scanner Sandbox, storage, backups, and any monitoring or messaging service. No PHI in development, preview, AI providers, analytics, session replay, unapproved integrations or support exports.
+- Verify transport and at-rest encryption for application data and backups; document key/secrets ownership and rotation. Keep production credentials separate from preview, out of client bundles and source control, and restrict operator access.
+- Require MFA for workforce and privileged access, least-privilege roles, timely access revocation, protected sessions and inactivity timeouts. Test authorization at the API, database and Storage layers, including revoked sessions, account linkage changes and minor/proxy authority. Do not assume these additional controls are implemented solely because movement RLS tests pass.
+- Keep recordings private, with authenticated short-lived playback authorization, no public media URLs, no shared/CDN caching of PHI and no PHI-bearing browser persistence. Verify security headers, error handling, logging/redaction, rate limits and abuse controls for the complete production flow.
+- Retain access and administrative audit trails in protected storage with access review and monitoring. Establish incident response, breach assessment/notification, recovery responsibilities and an on-call escalation process. Keep raw recordings, clinical text and tokens out of diagnostic logs.
+- Approve Massachusetts-appropriate retention, legal holds, verified privacy/deletion request handling and minor-consent procedures. Verify encrypted, access-controlled media backups, retention expiry and restoration tests; database backups do not replace object backups.
+- Require clean media inspection before playback, scanner freshness monitoring, dependency/security scanning, end-to-end security regression tests and a documented rollback/disable procedure. Record reviewer, date, evidence references and outstanding exceptions; unresolved material findings block launch.
+
+HIPAA compliance involves ongoing administrative, physical and technical safeguards. This checklist and software implementation do not constitute a compliance certification. The practice remains responsible for approved policies, workforce procedures and vendor agreements.
+
 ## Three launch blockers
 
 1. **Consent, retention and minors:** practice identity and contact are supplied. The application captures the exact notice version/text and server timestamp for each submission. The practice must approve this notice and its retention schedule, identify whether it is a regulated PT facility or another practice type, and document who may consent and access each minor's account. No age or guardian relationship is assumed from an account login.
