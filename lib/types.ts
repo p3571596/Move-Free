@@ -354,7 +354,7 @@ export type Database = {
     Functions: {
       authorize_movement_playback: {Args:{p_id:string};Returns:boolean};
       movement_video_config: {Args:{p_patient:string};Returns:Json};
-      begin_movement_video: {Args:{p_id:string;p_patient:string;p_assignment:string;p_mime:string;p_bytes:number;p_duration:number;p_question:string;p_view:string;p_consent:string};Returns:string};
+      begin_movement_video: {Args:{p_id:string;p_patient:string;p_assignment:string;p_mime:string;p_bytes:number;p_duration:number;p_question:string;p_view:string;p_consent:string;p_session?:string};Returns:string};
       submit_movement_video: {Args:{p_id:string};Returns:undefined};
       request_movement_deletion: {Args:{p_id:string};Returns:undefined};
       review_movement_video: {Args:{p_id:string;p_request:string;p_action:string;p_observations:string;p_feedback:string};Returns:undefined};

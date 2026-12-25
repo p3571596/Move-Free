@@ -2,10 +2,12 @@
 import {useEffect,useRef,useState} from 'react';
 import {createSupabaseBrowserClient} from '@/lib/supabase';
 import {MOVEMENT_BUCKET,movementFileError,movementStatuses,type MovementConfig,type MovementVideo} from '@/lib/movement-video';
+import {useMovementDeepLink} from './useMovementDeepLink';
 import {MovementPlayback} from './MovementPlayback';
 
-export function PatientMovementFeedback({patientId,assignmentId}:{patientId:string;assignmentId?:string}){
+export function PatientMovementFeedback({patientId,assignmentId,sessionId}:{patientId:string;assignmentId?:string;sessionId?:string}){
  const [config,setConfig]=useState<MovementConfig|null>(null),[rows,setRows]=useState<MovementVideo[]>([]),[file,setFile]=useState<File|null>(null),[preview,setPreview]=useState(''),[duration,setDuration]=useState(0),[question,setQuestion]=useState(''),[view,setView]=useState('unknown'),[consent,setConsent]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[progress,setProgress]=useState<number|null>(null),[reserved,setReserved]=useState(false);
+ useMovementDeepLink(rows.map(r=>r.id).join(','));
  const busy=useRef(false),requestId=useRef(''),record=useRef<HTMLInputElement>(null),upload=useRef<HTMLInputElement>(null);
  async function refresh(){const db=createSupabaseBrowserClient();let q=db.from('movement_video_submissions').select('*').eq('patient_id',patientId).order('created_at',{ascending:false}).limit(30);if(assignmentId)q=q.eq('program_exercise_id',assignmentId);const r=await q;if(r.error)throw new Error('Video history could not be refreshed.');setRows(r.data??[]);}
  useEffect(()=>{let live=true;const db=createSupabaseBrowserClient();db.rpc('movement_video_config',{p_patient:patientId}).then(r=>{if(live&&!r.error)setConfig(r.data as unknown as MovementConfig);});return()=>{live=false;};},[patientId]);
@@ -18,9 +20,10 @@ export function PatientMovementFeedback({patientId,assignmentId}:{patientId:stri
   if(busy.current||!file||!assignmentId||!config||!consent||!duration)return;
   busy.current=true;setProgress(0);setError('');setNotice('');const db=createSupabaseBrowserClient();requestId.current||=crypto.randomUUID();const id=requestId.current;setReserved(true);
   try{
-   const begun=await db.rpc('begin_movement_video',{p_id:id,p_patient:patientId,p_assignment:assignmentId,p_mime:file.type.split(';')[0],p_bytes:file.size,p_duration:duration,p_question:question.trim(),p_view:view,p_consent:config.consent_version});if(begun.error)throw new Error('Submission is unavailable. Check consent, size, limits and your treating relationship.');
+   const begun=await db.rpc('begin_movement_video',{p_id:id,p_patient:patientId,p_assignment:assignmentId,p_mime:file.type.split(';')[0],p_bytes:file.size,p_duration:duration,p_question:question.trim(),p_view:view,p_consent:config.consent_version,p_session:sessionId});if(begun.error)throw new Error('Submission is unavailable. Check consent, size, limits and your treating relationship.');
    const existing=await db.from('movement_video_submissions').select('state').eq('id',id).single();
-   if(existing.data?.state==='uploading'){
+   if(existing.error||!existing.data)throw new Error('Submission status could not be verified. Keep your file and retry.');
+   if(existing.data.state==='uploading'){
     const session=await db.auth.getSession();if(!session.data.session)throw new Error('Please sign in again.');
     // RLS checks the reservation and patient identity. No public or signed upload URL.
     await new Promise<void>((resolve,reject)=>{const xhr=new XMLHttpRequest();xhr.open('POST',`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/${MOVEMENT_BUCKET}/${id}/source`);xhr.setRequestHeader('Authorization',`Bearer ${session.data.session!.access_token}`);xhr.setRequestHeader('apikey',process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!);xhr.setRequestHeader('Content-Type',file.type.split(';')[0]);xhr.setRequestHeader('cache-control','no-store');xhr.upload.onprogress=e=>{if(e.lengthComputable)setProgress(Math.round(e.loaded/e.total*95));};xhr.timeout=180000;xhr.onerror=xhr.ontimeout=()=>reject(new Error('Upload interrupted. Keep your selected file and retry.'));xhr.onload=()=>{if(xhr.status>=200&&xhr.status<300||xhr.status===409)resolve();else reject(new Error('Upload failed. Check your connection and retry.'));};xhr.send(file);});
@@ -43,6 +46,6 @@ export function PatientMovementFeedback({patientId,assignmentId}:{patientId:stri
   <button type="button" className="button" disabled={progress!==null||!consent||!duration} onClick={()=>void send()}>{progress!==null?'Uploading…':error&&reserved?'Retry submission':'Send to Therapist'}</button>{progress!==null?<label>Upload progress <progress max={100} value={progress}/>{progress}%</label>:null}</>:null}
   <p className="muted">Sending a video is optional. Use Done separately to record exercise activity.</p></>:<h3>Movement video conversations</h3>}
   {notice?<p role="status">{notice}</p>:null}{error?<p role="alert">{error}</p>:null}
-  {rows.filter(r=>r.state!=='uploading').map(r=><details key={r.id} id={`movement-${r.id}`}><summary>{movementStatuses[r.state]} · {new Date(r.submitted_at??r.created_at).toLocaleString()}</summary><p>{r.question||'No question included.'}</p><MovementPlayback id={r.id}/>{r.deletion_requested_at?<p>Deletion / consent withdrawal request recorded. Your clinic must assess record retention before deletion.</p>:<button type="button" className="secondary-button" onClick={async()=>{const result=await createSupabaseBrowserClient().rpc('request_movement_deletion',{p_id:r.id});if(result.error)setError('Request could not be saved. Try again.');else await refresh();}}>Request deletion / withdraw consent</button>}</details>)}
+  {rows.filter(r=>r.state!=='uploading').map(r=><details key={r.id} id={`movement-${r.id}`}><summary>{String((r.prescription_snapshot as Record<string,unknown>)?.exercise_name??'Assigned exercise')} · {movementStatuses[r.state]} · {new Date(r.submitted_at??r.created_at).toLocaleString()}</summary><p>{r.question||'No question included.'}</p><MovementPlayback id={r.id}/>{r.deletion_requested_at?<p>Deletion / consent withdrawal request recorded. Your clinic must assess record retention before deletion.</p>:<button type="button" className="secondary-button" onClick={async()=>{const result=await createSupabaseBrowserClient().rpc('request_movement_deletion',{p_id:r.id});if(result.error)setError('Request could not be saved. Try again.');else await refresh();}}>Request deletion / withdraw consent</button>}</details>)}
  </section>;
 }
