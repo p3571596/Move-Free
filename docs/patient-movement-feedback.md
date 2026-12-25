@@ -90,3 +90,8 @@ Submission, review and publication times and actual actors are preserved; privat
 ## Recommended next steps
 
 Review the synthetic preview and screenshots, approve consent/retention/vendor decisions, implement isolated media inspection and lifecycle automation, complete physical-device acceptance, then review a production release checklist. The feature is suitable for synthetic workflow evaluation only at this stage.
+
+
+## Launch readiness update (December 25, 2026)
+
+See `docs/movement-launch-readiness.md` for the PYH labs Massachusetts draft, vendor evidence requirements and guarded production rollout. New media is quarantined until server file inspection passes; submission no longer means immediate playback. `tests/movement-live.mjs` now requires `MOVEMENT_TEST_BASE` for the isolated hosted scan route. Real-patient access remains disabled pending approved policy, vendor coverage, backup and consent-authority evidence.

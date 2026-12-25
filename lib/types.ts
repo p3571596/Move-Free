@@ -353,6 +353,9 @@ export type Database = {
     Views: Record<string, never>;
     Functions: {
       authorize_movement_playback: {Args:{p_id:string};Returns:boolean};
+      register_movement_scanner: {Args:{p_secret:string;p_snapshot:string;p_built_at:string};Returns:undefined};
+      claim_movement_media: {Args:{p_id:string;p_secret:string};Returns:Json};
+      finish_movement_media: {Args:{p_id:string;p_secret:string;p_lease:string;p_result:Json};Returns:undefined};
       movement_video_config: {Args:{p_patient:string};Returns:Json};
       begin_movement_video: {Args:{p_id:string;p_patient:string;p_assignment:string;p_mime:string;p_bytes:number;p_duration:number;p_question:string;p_view:string;p_consent:string;p_session?:string};Returns:string};
       submit_movement_video: {Args:{p_id:string};Returns:undefined};
