@@ -27,12 +27,12 @@ assert.equal((await patient.from('movement_video_reviews').select('*').eq('submi
 assert.equal((await patient.from('care_messages').select('*').eq('movement_submission_id',submission)).data?.length,1);
 fs.mkdirSync('work',{recursive:true});fs.writeFileSync('work/movement-live-result.json',JSON.stringify({submission,patient:id(10),status:'PASS',bytes:bytes.length},null,2));console.log('PASS: live password auth, real Storage upload/download, RLS unrelated clinician/admin denial, no signed URLs, explicit idempotent feedback in care_messages and notes hidden from patient');
 
-for(const [name,payload] of [['malware',Buffer.from(String.raw`X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*`)],['invalid',Buffer.alloc(128,42)]]){
+for(const [name,payload] of [['malware',Buffer.from(String.raw`X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*`)],['invalid',Buffer.alloc(128,42)],['duration',fs.readFileSync('work/synthetic-over-limit.webm')]]){
  const bad=crypto.randomUUID();assert.ifError((await patient.rpc('begin_movement_video',{...args,p_id:bad,p_bytes:payload.length})).error);
  assert.ifError((await patient.storage.from('patient-movement-private').upload(`${bad}/source`,payload,{contentType:'video/webm'})).error);
  assert.ifError((await patient.rpc('submit_movement_video',{p_id:bad})).error);
  const checked=await fetch(`${base}/api/movement-video/scan`,{method:'POST',headers:{Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify({id:bad})});assert.equal(checked.status,200);assert.equal((await checked.json()).status,'rejected',name);
  assert((await clinician.storage.from('patient-movement-private').download(`${bad}/source`)).error);
- const row=await patient.from('movement_video_submissions').select('media_status,media_code').eq('id',bad).single();assert.equal(row.data?.media_status,'rejected');assert.equal(row.data?.media_code,name==='malware'?'MALWARE':'INVALID_MEDIA');
+ const row=await patient.from('movement_video_submissions').select('media_status,media_code').eq('id',bad).single();assert.equal(row.data?.media_status,'rejected');assert.equal(row.data?.media_code,name==='malware'?'MALWARE':name==='duration'?'LIMIT_EXCEEDED':'INVALID_MEDIA');
 }
-console.log('PASS: hosted quarantine, no anonymous scan, isolated clean scan, ClamAV EICAR detection and forged-media rejection.');
+console.log('PASS: hosted quarantine, no anonymous scan, isolated clean scan, ClamAV EICAR detection, forged-media and falsified-duration rejection.');

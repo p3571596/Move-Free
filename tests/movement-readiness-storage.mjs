@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';import fs from 'node:fs';import {movementFixture} from './movement-video-storage.mjs';
 const {db,id,as}=await movementFixture();await db.exec(fs.readFileSync('supabase/migrations/20261225211742_movement_media_readiness.sql','utf8'));
+await db.exec(fs.readFileSync('supabase/migrations/20261225214850_movement_scanner_registry_safe_update.sql','utf8'));
 const secret='synthetic-worker-secret';
 await db.query("insert into private.movement_worker_credentials(id,secret_hash,snapshot_id,snapshot_built_at,snapshot_expires_at) values(true,encode(sha256(convert_to($1,'UTF8')),'hex'),'snap_synthetic_clean_tools',now(),now()+interval '30 hours')",[secret]);
 await db.query("insert into private.movement_pilot_grants(patient_id,clinician_id,enabled,expires_at,reason) values($1,$2,true,now()+interval '1 day','Synthetic readiness test')",[id(10),id(1)]);
