@@ -181,7 +181,7 @@ export type ClinicalDecision = {
   created_at?: string | null;
 };
 
-export type CareMessage = {id: string; patient_id: string; author_id: string; body: string; program_id: string | null; kind: "patient_message" | "clinician_message" | "approved_guidance"; created_at: string};
+export type CareMessage = {movement_submission_id?: string | null;id: string; patient_id: string; author_id: string; body: string; program_id: string | null; kind: "patient_message" | "clinician_message" | "approved_guidance"; created_at: string};
 
 export type EngineReviewRecord = {
   id: string; patient_id: string; clinician_id: string; engine_version: string;
@@ -321,6 +321,8 @@ export type FollowupState = {home_program_id: string; patient_id: string; episod
 export type Database = {
   public: {
     Tables: {
+      movement_video_submissions: Table<import("./movement-video").MovementVideo>;
+      movement_video_reviews: Table<import("./movement-video").MovementReview>;
       patient_exercise_sessions: Table<import('./exercise-session').ExerciseSession>;
       clinician_video_generation_jobs: Table<import("./generated-video").GeneratedVideoJob & {owner_id:string;provider_operation:Json|null}>;
       clinician_ai_exercise_drafts: Table<{id:string;owner_id:string;status:string;original_content:Json|null;reviewed_content:Json|null;model:string|null;limitations:string[];error_code:string|null;created_at:string}>;
@@ -350,6 +352,12 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      authorize_movement_playback: {Args:{p_id:string};Returns:boolean};
+      movement_video_config: {Args:{p_patient:string};Returns:Json};
+      begin_movement_video: {Args:{p_id:string;p_patient:string;p_assignment:string;p_mime:string;p_bytes:number;p_duration:number;p_question:string;p_view:string;p_consent:string};Returns:string};
+      submit_movement_video: {Args:{p_id:string};Returns:undefined};
+      request_movement_deletion: {Args:{p_id:string};Returns:undefined};
+      review_movement_video: {Args:{p_id:string;p_request:string;p_action:string;p_observations:string;p_feedback:string};Returns:undefined};
       save_progression_plan: {Args: {p_program:string;p_expected:string|null;p_plan:Json;p_approve:boolean};Returns:string};
       set_program_sequence: { Args: {p_program: string; p_expected: string | null; p_guided: boolean; p_dependencies: Json}; Returns: undefined };
       confirm_patient_exercise: { Args: {p_session: string; p_exercise: string; p_feedback: Json}; Returns: string };

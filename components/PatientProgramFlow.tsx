@@ -1,4 +1,5 @@
 "use client";
+import {PatientMovementFeedback} from "./PatientMovementFeedback";
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -191,6 +192,7 @@ export function PatientProgramFlow({previewWorkspace, onPreviewSave}: {previewWo
     <fieldset disabled={saving||confirmed.includes(item.id)||nonperformance.includes(item.id)} style={{border:0,padding:0,minWidth:0}}><ExerciseEntryCard preview={!!previewWorkspace} key={item.id} item={item} value={entries[item.id]} headingRef={exerciseHeading} onChange={p=>updateEntry(item.id,p)}/></fieldset>
     {prerequisiteMessage(item,items,confirmed,workspace?.program?.guided_order??false)?<p>{prerequisiteMessage(item,items,confirmed,workspace?.program?.guided_order??false)}</p>:null}
     <button type="button" className="button" disabled={saving||confirmed.includes(item.id)||nonperformance.includes(item.id)||needsExplanation(entries[item.id])||!!prerequisiteMessage(item,items,confirmed,workspace?.program?.guided_order??false)} onClick={()=>void done()}>{saving?'Saving…':confirmed.includes(item.id)?'Recorded':nonperformance.includes(item.id)?'Reported not performed':'Done'}</button>
+    {!previewWorkspace&&workspace?.patient?<PatientMovementFeedback key={item.id} patientId={workspace.patient.id} assignmentId={item.id}/>:null}
     {!confirmed.includes(item.id)&&!nonperformance.includes(item.id)?<details><summary>Something to tell my therapist</summary><p>Only send this if you want to explicitly report that you did not do this exercise. Leaving it unrecorded makes no assumption.</p><button type="button" className="secondary-button" disabled={saving} onClick={()=>void done(true)}>Send report: I did not do this exercise</button></details>:null}
     <div className="row-between" style={{marginTop:16}}><button type="button" className="secondary-button" disabled={saving||chosen.indexOf(item)===0} onClick={()=>void openExercise(chosen[chosen.indexOf(item)-1].id)}>Back</button><button type="button" className="secondary-button" disabled={saving||chosen.indexOf(item)===chosen.length-1} onClick={()=>void openExercise(chosen[chosen.indexOf(item)+1].id)}>Next exercise</button></div>
    </section>:<p>Return to the exercise list to choose an exercise.</p>}
