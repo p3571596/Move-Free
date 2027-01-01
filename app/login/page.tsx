@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import Link from "next/link";
@@ -17,13 +17,14 @@ export default function LoginPage() {
   const [errorCode, setErrorCode] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
   const configured = isSupabaseConfigured();
+  const inFlight = useRef(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setPasswordUpdated(params.get("password") === "updated");
     // Home-screen launch resumes an existing verified session. Invitation and
     // password-reset flows retain their current behavior.
-    if (!isSupabaseConfigured() || params.size || localStorage.getItem("moveFreePatientInvite")) return;
+    if (!isSupabaseConfigured() || params.size || readPendingInvite()) return;
     const supabase = createSupabaseBrowserClient();
     let active = true;
     supabase.auth.getUser().then(async ({ data }) => {
@@ -34,76 +35,89 @@ export default function LoginPage() {
     return () => { active = false; };
   }, [router]);
 
-  function inviteClaimMessage(cause: unknown) {
-    if (cause && typeof cause === "object" && "message" in cause && typeof cause.message === "string") {
-      return cause.message;
-    }
-    return "Could not accept the patient invitation.";
+  // Invitation storage is optional browser state, never an authorization source.
+  // Cookie-backed sign-in must still work when localStorage is unavailable.
+  function readPendingInvite() {
+    try { return localStorage.getItem("moveFreePatientInvite"); } catch { return null; }
+  }
+
+  function clearPendingInvite() {
+    try { localStorage.removeItem("moveFreePatientInvite"); } catch { /* Optional state. */ }
   }
 
   function isStaleInvite(cause: unknown) {
-    return /expired|invalid|already claimed/i.test(inviteClaimMessage(cause));
+    const message = cause && typeof cause === "object" && "message" in cause ? String(cause.message) : "";
+    return /expired|invalid|already claimed/i.test(message);
   }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (inFlight.current) return;
     setMessage("");
     setErrorCode(undefined);
 
     if (!configured) {
-      setMessage("Add Supabase values to .env.local to enable authentication.");
+      setMessage("Sign in is temporarily unavailable. Contact your clinician for help.");
+      setErrorCode("auth_unavailable");
       return;
     }
 
+    inFlight.current = true;
     setSubmitting(true);
-    const supabase = createSupabaseBrowserClient();
-    const normalizedEmail = normalizeAuthEmail(email);
-    const result = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
-
-    if (result.error) {
-      reportAuthError("login", result.error);
-      const failure = describeAuthError(result.error, "login");
-      setMessage(failure.message);
-      setErrorCode(failure.code);
-      setSubmitting(false);
-      return;
-    }
-
-    setMessage("Signed in.");
-    const user = result.data.user;
-    if (!user) {
-      setSubmitting(false);
-      return;
-    }
-    const initialRole = await getEffectiveRole(supabase, user);
-    const pendingInvite = localStorage.getItem("moveFreePatientInvite");
-    if (pendingInvite) {
-      // A clinician can have an old patient invite left in this browser after
-      // testing the patient flow. It must never block a valid clinician login.
-      if (initialRole !== "patient" && user.user_metadata?.role !== "patient") {
-        localStorage.removeItem("moveFreePatientInvite");
-        router.replace("/dashboard");
+    let checkpoint: "credentials" | "account-access" | "invitation" = "credentials";
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const result = await supabase.auth.signInWithPassword({ email: normalizeAuthEmail(email), password });
+      if (result.error) {
+        reportAuthError("login", result.error);
+        const failure = describeAuthError(result.error, "login");
+        setMessage(failure.message);
+        setErrorCode(failure.code ?? "login_failed");
         return;
       }
 
-      try {
-        await claimPatientInvite(supabase, pendingInvite);
-        localStorage.removeItem("moveFreePatientInvite");
-      } catch (cause) {
-        // Expired, invalid, or already-used invite links are browser state,
-        // not authentication failures. Clear them and continue normal routing.
-        if (isStaleInvite(cause)) {
-          localStorage.removeItem("moveFreePatientInvite");
+      const user = result.data.user;
+      if (!user || !result.data.session) {
+        setMessage("Sign in did not establish a session. Try again or ask your clinician for help.");
+        setErrorCode("missing_login_session");
+        return;
+      }
+
+      checkpoint = "account-access";
+      const initialRole = await getEffectiveRole(supabase, user);
+      const pendingInvite = readPendingInvite();
+      if (pendingInvite) {
+        // A stale patient invitation must not block a clinician's normal login.
+        if (initialRole !== "patient" && user.user_metadata?.role !== "patient") {
+          clearPendingInvite();
         } else {
-          setMessage(inviteClaimMessage(cause));
-          setSubmitting(false);
-          return;
+          checkpoint = "invitation";
+          try {
+            await claimPatientInvite(supabase, pendingInvite);
+            clearPendingInvite();
+          } catch (cause) {
+            if (isStaleInvite(cause)) clearPendingInvite();
+            else throw cause;
+          }
         }
       }
-    }
 
-    const role = await getEffectiveRole(supabase, user);
-    router.replace(role === "patient" ? "/patient" : "/dashboard");
+      checkpoint = "account-access";
+      const role = await getEffectiveRole(supabase, user);
+      router.replace(role === "patient" ? "/patient" : "/dashboard");
+      router.refresh();
+    } catch {
+      // Never echo database/provider messages or invitation tokens to the page.
+      setErrorCode(checkpoint === "credentials" ? "login_unavailable" : "account_access_unavailable");
+      setMessage(checkpoint === "credentials"
+        ? "Could not connect to Move Free. Check your connection and try again."
+        : checkpoint === "invitation"
+          ? "You signed in, but your invitation could not be linked. Try again or ask your clinician to check the invitation."
+          : "You signed in, but your account access could not be checked. Try again. If this continues, ask your clinician for help.");
+    } finally {
+      inFlight.current = false;
+      setSubmitting(false);
+    }
   }
 
   return (

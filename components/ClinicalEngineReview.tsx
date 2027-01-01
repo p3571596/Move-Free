@@ -31,7 +31,9 @@ export function ClinicalEngineReview({ workspace, value, onChange, storageReady 
     <div><p className="eyebrow">Move Free</p><h3>Clinical decision support</h3>
       <p className="muted">Unvalidated pilot rules. Review the evidence and make your own decision. Nothing here is sent to the patient.</p></div>
     {storageReady === false ? <p className="empty" role="status">Evaluation storage · Preview. The new clinician-only database storage is not available here yet. You can inspect the rules, but engine comparisons cannot be saved in this environment.</p> : null}
-    <details><summary>Automatically analyzed data</summary>
+    {result ? <div className={result.ruleId === "v0.1.safety" ? "workspace-safety" : "workspace-conclusion"} role={result.ruleId === "v0.1.safety" ? "alert" : "status"}><p className="eyebrow">{result.ruleId === "v0.1.safety" ? "Safety concern · clinician action required" : result.status === "missing_information" ? "ⓘ Information · assessment incomplete" : "Clinical suggestion · review required"}</p><strong>{result.recommendation}</strong><p>{result.bottleneck}</p>{result.ruleId === "v0.1.safety" ? <ul>{[...result.reasons,...result.flags].map(text=><li key={text}>{text}</li>)}</ul> : null}</div> : null}
+    <details><summary>Why this recommendation?</summary>
+    {result ? <><h4>Supporting evidence and progression criteria</h4><ul>{result.reasons.map(reason=><li key={reason}>{reason}</li>)}</ul><h4>Uncertainties and limitations</h4><ul>{result.flags.map(flag=><li key={flag}>{flag}</li>)}</ul></> : null}
     <h4>Automatically analyzed data</h4>
     <p>Review window: {new Date(mapped.window.from).toLocaleDateString()} – {new Date(mapped.window.to).toLocaleDateString()}</p>
     <p>{mapped.context.counts.completed} activity records · {mapped.context.counts.partial} historical partial reports · {mapped.context.counts.skipped} explicit nonperformance reports. Completion status among submitted reports: {mapped.context.completionRate == null ? "unknown" : `${mapped.context.completionRate}%`}. Done confirms activity, not full prescribed dose. No confirmed completion means performance is unknown. Prescribed adherence remains unknown unless assessed.</p>
@@ -65,8 +67,7 @@ export function ClinicalEngineReview({ workspace, value, onChange, storageReady 
     </details>
     <button type="button" className="secondary-button" onClick={()=>{const next=mapClinicalInputs(workspace,observations,mapped.window.to);onChange({mapped:next,observations,result:evaluateAutomaticReview(next),disposition:"",disagreementReason:"",modification:""});}}>Recalculate with available data</button>
     {result && value ? <div className="panel form" aria-live="polite">
-      <strong>{result.recommendation}</strong><p>{result.bottleneck}</p>
-      <p className="eyebrow">Why this needs review</p><ul>{result.reasons.map(reason=><li key={reason}>{reason}</li>)}</ul>
+      <h4>Review this suggestion</h4>
       {result.missing.length ? <details><summary>Information unavailable / not assessed ({result.missing.length})</summary><ul>{result.missing.map(key=><li key={key}>{engineFields[key].label}: not assessed</li>)}</ul><p>Unknowns have not been converted to normal findings.</p></details> : null}
       <details><summary>Review limitations</summary><ul>{result.flags.map(flag=><li key={flag}>{flag}</li>)}</ul></details>
       {result.status === "evaluated" ? <>
