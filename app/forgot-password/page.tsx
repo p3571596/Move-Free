@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { getAppRoute } from "@/lib/app-url";
 import { describeAuthError, normalizeAuthEmail, reportAuthError } from "@/lib/auth-errors";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
@@ -12,10 +12,15 @@ export default function ForgotPasswordPage() {
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  const inFlight = useRef(false);
+  const cooldownUntil = useRef(0);
 
   useEffect(() => {
     function updateCooldown() {
-      const availableAt = Number(localStorage.getItem(cooldownKey) ?? 0);
+      let availableAt = cooldownUntil.current;
+      try {
+        availableAt = Math.max(availableAt, Number(localStorage.getItem(cooldownKey)) || 0);
+      } catch { /* Use the in-memory deadline when browser storage is blocked. */ }
       setCooldown(Math.max(0, Math.ceil((availableAt - Date.now()) / 1000)));
     }
     updateCooldown();
@@ -25,27 +30,33 @@ export default function ForgotPasswordPage() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (cooldown > 0) return;
+    if (cooldown > 0 || inFlight.current) return;
+    inFlight.current = true;
     setSubmitting(true);
     setMessage("");
     const availableAt = Date.now() + 60_000;
-    localStorage.setItem(cooldownKey, String(availableAt));
+    cooldownUntil.current = availableAt;
+    try { localStorage.setItem(cooldownKey, String(availableAt)); } catch { /* Optional state. */ }
     setCooldown(60);
 
-    const client = createSupabaseBrowserClient();
-    const { error } = await client.auth.resetPasswordForEmail(normalizeAuthEmail(email), {
-      redirectTo: getAppRoute("/auth/callback?next=/reset-password"),
-    });
-
-    if (error) {
-      reportAuthError("password-recovery", error);
-      setMessage(describeAuthError(error, "recovery").message);
+    try {
+      const client = createSupabaseBrowserClient();
+      const { error } = await client.auth.resetPasswordForEmail(normalizeAuthEmail(email), {
+        redirectTo: getAppRoute("/auth/callback?next=/reset-password"),
+      });
+      if (error) {
+        reportAuthError("password-recovery", error);
+        setMessage(describeAuthError(error, "recovery").message);
+        return;
+      }
+      setMessage("If an account exists, a reset email was sent. Use only the newest email; each secure link works once.");
+    } catch {
+      setMessage("Could not connect to Move Free. Check your connection. If reset emails do not arrive, ask your clinician for a password reset link.");
+    } finally {
+      inFlight.current = false;
       setSubmitting(false);
-      return;
     }
 
-    setMessage("If an account exists, a reset email was sent. Use only the newest email; each secure link works once.");
-    setSubmitting(false);
   }
 
   return <main className="auth-page"><section className="auth-panel">

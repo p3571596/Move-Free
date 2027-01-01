@@ -61,14 +61,20 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - name: Synthetic invitation recovery on mobile and desktop
+      - name: Start synthetic authentication test server
         run: |
           npm run dev -- --port 3109 > /tmp/move-free-invitation.log 2>&1 &
           for attempt in $(seq 1 60); do
             if curl --fail --silent http://localhost:3109/join > /dev/null; then break; fi
             sleep 1
           done
+      - name: Checkpoint 1 — invitation setup and account recovery
+        run: |
           node tests/pilot-invitation-browser.mjs
           node tests/recovered-setup-browser.mjs
+      - name: Checkpoint 2 — returning patient login and session persistence
+        run: node tests/login-browser.mjs
+      - name: Patient program browser regressions
+        run: |
           node tests/patient-directed-browser.mjs
           node tests/program-builder-browser.mjs
