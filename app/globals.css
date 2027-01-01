@@ -1176,3 +1176,38 @@ button, input, select, textarea { font: inherit; }
 .cycle-builder label:has(> input[type=checkbox]) { display:flex; align-items:center; gap:8px; }
 .cycle-builder input:not([type=checkbox]),.cycle-builder select,.cycle-builder textarea { width:100%; min-width:0; }
 .cycle-builder legend { max-width:100%; overflow-wrap:anywhere; }
+
+/* Clinician workspace: a single reading surface with detail on demand. */
+.patient-case-header { position:sticky; top:64px; z-index:15; background:var(--bg, #f7f9f7); padding:12px 0 0; margin-top:0; }
+.case-identity h2 { font-size:24px; }
+.case-identity p { margin:4px 0; }
+.case-goal { display:flex; flex-wrap:wrap; gap:8px 24px; padding:12px 0; font-size:14px; }
+.case-tabs { gap:0; }
+.case-tabs a { flex:1; text-align:center; padding:14px 12px; }
+.workspace-title { margin:28px 0 20px; font-size:26px; letter-spacing:-.5px; }
+.workspace-content { max-width:1080px; margin:0 auto 64px; line-height:1.65; }
+.workspace-content > .panel, .workspace-content > .form > .panel { padding:28px; }
+.workspace-content .panel .panel { box-shadow:none; background:transparent; padding:20px 0; border:0; border-bottom:1px solid var(--border); border-radius:0; }
+.workspace-content details { margin:12px 0; border-top:1px solid var(--border); padding:14px 0; }
+.workspace-content summary { cursor:pointer; font-weight:600; min-height:28px; }
+.workspace-content .list-item { padding:22px 0; }
+.workspace-content .list-item > details { margin:4px 0 0; border:0; padding:4px 0; }
+.workspace-content .list-item small { color:var(--muted); }
+.workspace-conclusion { border-left:4px solid var(--accent); padding:18px 22px; background:#edf5f0; border-radius:8px; }
+.workspace-safety { border:2px solid #b42318; padding:20px; background:#fff1ef; color:#7a2018; border-radius:8px; }
+.workspace-content [hidden] { display:none !important; }
+.case-tabs a:focus-visible, .workspace-content summary:focus-visible { outline:3px solid var(--accent); outline-offset:4px; border-radius:4px; }
+@media(max-width:600px) {
+ .patient-case-header { top:56px; padding-top:8px; }
+ .case-identity { flex-direction:row; align-items:center; }
+ .case-identity h2 { font-size:20px; }
+ .case-identity .muted, .case-goal span { display:none; }
+ .case-actions { font-size:12px; }
+ .case-tabs { gap:0; font-size:13px; }
+ .case-tabs a { padding:14px 5px; }
+ .workspace-content > .panel, .workspace-content > .form > .panel { padding:20px; }
+ .workspace-content .section-header { flex-wrap:wrap; }
+ .workspace-title { font-size:24px; }
+}
+.workspace-content :is(summary,button,input,select,textarea,[tabindex]) { scroll-margin-top:240px; }
+@media(max-width:600px) { .workspace-content :is(summary,button,input,select,textarea,[tabindex]) { scroll-margin-top:210px; } }
